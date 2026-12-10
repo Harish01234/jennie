@@ -24,11 +24,18 @@ export const presentationLayoutSchema = z.enum([
 export const presentationIdInputSchema = z.object({ id: z.string().min(1) })
 
 export const createPresentationInputSchema = z.object({
-  prompt: z.string().min(1).max(50_000),
+  prompt: z.string().trim().min(20).max(8_000),
   slideCount: z.number().int().min(3).max(20),
   style: presentationStyleSchema,
   tone: presentationToneSchema,
   layout: presentationLayoutSchema,
+})
+
+export const updateSlideInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1).max(8_000),
+  notes: z.string().trim().max(8_000),
 })
 
 export const updatePresentationInputSchema = z

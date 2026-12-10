@@ -12,12 +12,12 @@ import { inngest } from './client'
 
 const IMAGE_FETCH_CONCURRENCY = 3
 
-async function mapWithConcurrency<T, R>(
+async function mapWithConcurrency<T, TResult>(
   items: T[],
   concurrency: number,
-  fn: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = new Array(items.length)
+  fn: (item: T, index: number) => Promise<TResult>,
+): Promise<TResult[]> {
+  const results: TResult[] = new Array(items.length)
   let nextIndex = 0
 
   async function worker() {
@@ -35,10 +35,6 @@ async function mapWithConcurrency<T, R>(
   return results
 }
 
-// ---------------------------------------------------------------------------
-// Schemas
-// ---------------------------------------------------------------------------
-
 const slideSchema = z.object({
   title: z.string().describe('Slide title'),
   content: z.string().describe('Main content / bullet points for the slide'),
@@ -50,25 +46,37 @@ const slideSchema = z.object({
     ),
 })
 
-const slidesResponseSchema = z.object({
-  slides: z.array(slideSchema),
-})
+type GeneratedSlide = z.infer<typeof slideSchema>
+
+async function markPresentationFailed(presentationId: string | undefined) {
+  if (!presentationId) return
+  await prisma.presentation.updateMany({
+    where: { id: presentationId, status: 'GENERATING' },
+    data: { status: 'FAILED' },
+  })
+}
 
 export const generatePresentation = inngest.createFunction(
   {
     id: 'generate-presentation',
     retries: 2,
     triggers: [{ event: 'presentation/generate' }],
+    onFailure: async ({ event }) => {
+      const presentationId = event.data.event.data?.presentationId as
+        | string
+        | undefined
+      await markPresentationFailed(presentationId)
+    },
   },
   async ({ event, step }) => {
     const { presentationId } = event.data as { presentationId: string }
 
     const presentation = await step.run('fetch-presentation', async () => {
-      const p = await prisma.presentation.findUnique({
+      const row = await prisma.presentation.findUnique({
         where: { id: presentationId },
       })
-      if (!p) throw new Error('Presentation not found')
-      return p
+      if (!row) throw new Error('Presentation not found')
+      return row
     })
 
     await step.run('mark-generating', async () => {
@@ -79,6 +87,10 @@ export const generatePresentation = inngest.createFunction(
     })
 
     const { slides } = await step.run('generate-slides-content', async () => {
+      const slidesResponseSchema = z.object({
+        slides: z.array(slideSchema).length(presentation.slideCount),
+      })
+
       const systemPrompt = `You are an expert presentation designer. Given a user's content/prompt, create a compelling presentation.
 
 Style: ${presentation.style}
@@ -104,36 +116,52 @@ Guidelines:
       return result.output
     })
 
-    await step.run('delete-old-slides', async () => {
-      await prisma.slide.deleteMany({
-        where: { presentationId },
-      })
-    })
-
-    await step.run('create-slides', async () => {
-      const data = await mapWithConcurrency(
-        slides,
+    const slidesWithImages = await step.run('fetch-slide-images', async () => {
+      return mapWithConcurrency(
+        slides as GeneratedSlide[],
         IMAGE_FETCH_CONCURRENCY,
-        async (s, i) => {
-          const image = await getFreePptImageWithoutKey(s.imagePrompt)
+        async (slide, index) => {
+          let image = null
+          try {
+            image = await getFreePptImageWithoutKey(slide.imagePrompt)
+          } catch {
+            image = null
+          }
+
           const attributionNote = image
             ? formatImageAttributionNote(image)
             : null
-          const notes = [s.notes, attributionNote].filter(Boolean).join('\n\n')
+          const notes = [slide.notes, attributionNote]
+            .filter(Boolean)
+            .join('\n\n')
 
           return {
-            presentationId,
-            order: i,
-            title: s.title,
-            content: s.content,
+            order: index,
+            title: slide.title,
+            content: slide.content,
             notes: notes || null,
-            imagePrompt: s.imagePrompt,
+            imagePrompt: slide.imagePrompt,
             imageUrl: image?.imageUrl ?? null,
           }
         },
       )
+    })
 
-      await prisma.slide.createMany({ data })
+    await step.run('replace-slides', async () => {
+      await prisma.$transaction([
+        prisma.slide.deleteMany({ where: { presentationId } }),
+        prisma.slide.createMany({
+          data: slidesWithImages.map((slide) => ({
+            presentationId,
+            order: slide.order,
+            title: slide.title,
+            content: slide.content,
+            notes: slide.notes,
+            imagePrompt: slide.imagePrompt,
+            imageUrl: slide.imageUrl,
+          })),
+        }),
+      ])
     })
 
     await step.run('mark-completed', async () => {
@@ -144,16 +172,5 @@ Guidelines:
     })
 
     return { success: true, slideCount: slides.length }
-  },
-)
-
-export const helloWorld = inngest.createFunction(
-  {
-    id: 'hello-world',
-    triggers: [{ event: 'test/hello.world' }],
-  },
-  async ({ event, step }) => {
-    await step.sleep('wait-a-moment', '1s')
-    return { message: `Hello ${event.data.email}!` }
   },
 )

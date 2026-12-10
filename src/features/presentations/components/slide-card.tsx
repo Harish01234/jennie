@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ImageIcon, Loader2 } from 'lucide-react'
 
 type SlideCardProps = {
@@ -15,7 +15,13 @@ type SlideCardProps = {
 }
 
 export function SlideCard({ slide, isActive, onClick }: SlideCardProps) {
-  const [imageStatus, setImageStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
+  const [imageStatus, setImageStatus] = useState<
+    'loading' | 'loaded' | 'error'
+  >(slide.imageUrl ? 'loading' : 'loaded')
+
+  useEffect(() => {
+    setImageStatus(slide.imageUrl ? 'loading' : 'loaded')
+  }, [slide.id, slide.imageUrl])
 
   return (
     <button
@@ -53,7 +59,7 @@ export function SlideCard({ slide, isActive, onClick }: SlideCardProps) {
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-muted/50 gap-1">
                     <ImageIcon className="size-5 text-muted-foreground" />
                     <span className="text-xs text-muted-foreground">
-                      Loading…
+                      Image unavailable
                     </span>
                   </div>
                 )}
@@ -70,9 +76,7 @@ export function SlideCard({ slide, isActive, onClick }: SlideCardProps) {
               </>
             ) : (
               <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-xs text-muted-foreground">
-                  No image
-                </span>
+                <span className="text-xs text-muted-foreground">No image</span>
               </div>
             )}
           </div>

@@ -16,18 +16,18 @@ import {
 } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
+import type {
+  SlideLayout,
+  SlideStyle,
+  SlideTone,
+} from '@/features/presentations/constant/presentation-options'
 import {
   LAYOUT_OPTIONS,
   SLIDE_STYLES,
   TONE_OPTIONS,
-  type SlideLayout,
-  type SlideStyle,
-  type SlideTone,
 } from '@/features/presentations/constant/presentation-options'
-import {
-  PRESENTATION_TEMPLATES,
-  type PresentationTemplate,
-} from '@/features/presentations/constant/presentation-templates'
+import type { PresentationTemplate } from '@/features/presentations/constant/presentation-templates'
+import { PRESENTATION_TEMPLATES } from '@/features/presentations/constant/presentation-templates'
 import { listPresentations } from '../api/presentation-queries'
 import { createPresentation } from '../actions/presentation-mutations'
 import { presentationQueryKeys } from '../hooks/query-keys'
@@ -64,7 +64,12 @@ export function PresentationGeneratorForm() {
     null,
   )
 
-  const { data: presentations = [], isPending: listPending } = useQuery({
+  const {
+    data: presentations = [],
+    isPending: listPending,
+    isError: listError,
+    refetch: refetchList,
+  } = useQuery({
     queryKey: presentationQueryKeys.list(),
     queryFn: () => listPresentations(),
   })
@@ -91,7 +96,9 @@ export function PresentationGeneratorForm() {
       })
     },
     onError: (e) => {
-      toast.error(e instanceof Error ? e.message : 'Could not create presentation')
+      toast.error(
+        e instanceof Error ? e.message : 'Could not create presentation',
+      )
     },
   })
 
@@ -141,11 +148,6 @@ export function PresentationGeneratorForm() {
         </p>
       </header>
 
-      <PresentationListSection
-        presentations={presentations}
-        isPending={listPending}
-      />
-
       <section
         className="glass rounded-3xl p-6 md:p-8"
         aria-label="Presentation generator"
@@ -166,7 +168,7 @@ export function PresentationGeneratorForm() {
             />
             <div
               id="content-meta"
-              className="flex justify-between px-1 text-xs text-muted-foreground"
+              className="px-1 text-xs text-muted-foreground"
             >
               <span>
                 {form.content.length.toLocaleString()} characters
@@ -178,7 +180,6 @@ export function PresentationGeneratorForm() {
                     </span>
                   )}
               </span>
-              <span>Markdown supported</span>
             </div>
           </div>
 
@@ -287,8 +288,7 @@ export function PresentationGeneratorForm() {
               type="button"
               size="lg"
               disabled={
-                isGenerating ||
-                form.content.trim().length < MIN_CONTENT_LENGTH
+                isGenerating || form.content.trim().length < MIN_CONTENT_LENGTH
               }
               onClick={handleGenerate}
               className="h-12 gap-2 rounded-full px-8 text-base shadow-lg shadow-primary/20"
@@ -335,6 +335,13 @@ export function PresentationGeneratorForm() {
           ))}
         </div>
       </section>
+
+      <PresentationListSection
+        presentations={presentations}
+        isPending={listPending}
+        isError={listError}
+        onRetry={() => void refetchList()}
+      />
     </div>
   )
 }

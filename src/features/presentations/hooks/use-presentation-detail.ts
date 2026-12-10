@@ -1,8 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { SetStateAction } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import type { SlideLayout, SlideStyle, SlideTone } from '#/features/presentations/constant/presentation-options'
+import type {
+  SlideLayout,
+  SlideStyle,
+  SlideTone,
+} from '#/features/presentations/constant/presentation-options'
+import {
+  parseSlideLayout,
+  parseSlideStyle,
+  parseSlideTone,
+} from '#/features/presentations/lib/presentation-theme'
 import { presentationQueryKeys } from './query-keys'
 import { getPresentationWithSlides } from '#/features/presentations/api/presentation-queries'
 import {
@@ -20,6 +30,39 @@ type SettingsForm = {
   layout: SlideLayout
 }
 
+type UpdateOptions = { quiet?: boolean }
+
+const INITIAL_FORM: SettingsForm = {
+  title: '',
+  prompt: '',
+  slideCount: 8,
+  style: 'minimal',
+  tone: 'formal',
+  layout: 'balanced',
+}
+
+function toSettingsForm(data: {
+  title: string
+  prompt: string
+  slideCount: number
+  style: string
+  tone: string
+  layout: string
+}): SettingsForm {
+  return {
+    title: data.title,
+    prompt: data.prompt,
+    slideCount: data.slideCount,
+    style: parseSlideStyle(data.style),
+    tone: parseSlideTone(data.tone),
+    layout: parseSlideLayout(data.layout),
+  }
+}
+
+function updatedStamp(value: Date | string) {
+  return new Date(value).toISOString()
+}
+
 export function usePresentationDetail(
   presentationId: string,
   opts?: {
@@ -27,6 +70,8 @@ export function usePresentationDetail(
   },
 ) {
   const queryClient = useQueryClient()
+  const [settingsDirty, setSettingsDirty] = useState(false)
+  const [appliedStamp, setAppliedStamp] = useState<string | null>(null)
 
   const query = useQuery({
     queryKey: presentationQueryKeys.detail(presentationId),
@@ -34,31 +79,37 @@ export function usePresentationDetail(
     refetchInterval: (q) =>
       q.state.data?.status === 'GENERATING' ? 3000 : false,
   })
- 
-  const [form, setForm] = useState<SettingsForm>({
-    title: '',
-    prompt: '',
-    slideCount: 8,
-    style: 'minimal',
-    tone: 'professional',
-    layout: 'balanced',
-  })
 
-  useEffect(() => {
-    if (!query.data) return
-    setForm({
-      title: query.data.title,
-      prompt: query.data.prompt,
-      slideCount: query.data.slideCount,
-      style: query.data.style,
-      tone: query.data.tone,
-      layout: query.data.layout,
+  const [form, setFormState] = useState<SettingsForm>(INITIAL_FORM)
+  const serverStamp = query.data
+    ? `${query.data.id}:${updatedStamp(query.data.updatedAt)}`
+    : null
+
+  if (
+    query.data &&
+    serverStamp &&
+    serverStamp !== appliedStamp &&
+    !settingsDirty
+  ) {
+    setAppliedStamp(serverStamp)
+    setFormState(toSettingsForm(query.data))
+  }
+
+  const setForm = (updater: SetStateAction<SettingsForm>) => {
+    setSettingsDirty(true)
+    setFormState(updater)
+  }
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: presentationQueryKeys.list() })
+    queryClient.invalidateQueries({
+      queryKey: presentationQueryKeys.detail(presentationId),
     })
-  }, [query.data])
+  }
 
   const updateMut = useMutation({
-    mutationFn: () =>
-      updatePresentation({
+    mutationFn: async (options?: UpdateOptions) => {
+      await updatePresentation({
         data: {
           id: presentationId,
           title: form.title,
@@ -68,16 +119,16 @@ export function usePresentationDetail(
           tone: form.tone,
           layout: form.layout,
         },
-      }),
-    onSuccess: () => {
-      toast.success('Presentation saved')
-      queryClient.invalidateQueries({ queryKey: presentationQueryKeys.list() })
-      queryClient.invalidateQueries({
-        queryKey: presentationQueryKeys.detail(presentationId),
       })
+      return options
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : 'Could not save')
+    onSuccess: (options) => {
+      setSettingsDirty(false)
+      if (!options?.quiet) toast.success('Presentation saved')
+      invalidate()
+    },
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : 'Could not save')
     },
   })
 
@@ -89,8 +140,10 @@ export function usePresentationDetail(
         queryKey: presentationQueryKeys.detail(presentationId),
       })
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : 'Could not regenerate')
+    onError: (error) => {
+      toast.error(
+        error instanceof Error ? error.message : 'Could not regenerate',
+      )
     },
   })
 
@@ -104,8 +157,8 @@ export function usePresentationDetail(
       })
       opts?.onDeleted?.()
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : 'Could not delete')
+    onError: (error) => {
+      toast.error(error instanceof Error ? error.message : 'Could not delete')
     },
   })
 
@@ -127,6 +180,7 @@ export function usePresentationDetail(
     updatedLabel,
     form,
     setForm,
+    settingsDirty,
     updateMut,
     regenerateMut,
     deleteMut,

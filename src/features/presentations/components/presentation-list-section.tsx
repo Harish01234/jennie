@@ -1,7 +1,9 @@
-import { FileText } from 'lucide-react'
+import { AlertTriangle, FileText } from 'lucide-react'
 
+import { Button } from '#/components/ui/button'
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -9,13 +11,15 @@ import {
 } from '#/components/ui/empty'
 import { Skeleton } from '#/components/ui/skeleton'
 
-import type { Presentation } from '../types/presentation.types'
+import type { PresentationListItem } from '../types/presentation.types'
 
 import { PresentationCard } from './presentation-card'
 
 type PresentationListSectionProps = {
-  presentations: Presentation[]
+  presentations: PresentationListItem[]
   isPending: boolean
+  isError: boolean
+  onRetry: () => void
 }
 
 function PresentationCardSkeleton() {
@@ -34,6 +38,8 @@ function PresentationCardSkeleton() {
 export function PresentationListSection({
   presentations,
   isPending,
+  isError,
+  onRetry,
 }: PresentationListSectionProps) {
   return (
     <section className="space-y-4">
@@ -41,7 +47,7 @@ export function PresentationListSection({
         <h2 className="text-lg font-semibold text-foreground">
           Your presentations
         </h2>
-        {!isPending && presentations.length > 0 && (
+        {!isPending && !isError && presentations.length > 0 && (
           <span className="text-sm text-muted-foreground">
             {presentations.length}{' '}
             {presentations.length === 1 ? 'deck' : 'decks'}
@@ -51,12 +57,34 @@ export function PresentationListSection({
 
       {isPending ? (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {Array.from({ length: 2 }).map((_, i) => (
-            <li key={i}>
+          {Array.from({ length: 2 }).map((_, index) => (
+            <li key={index}>
               <PresentationCardSkeleton />
             </li>
           ))}
         </ul>
+      ) : isError ? (
+        <Empty className="glass rounded-2xl py-10">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <AlertTriangle />
+            </EmptyMedia>
+            <EmptyTitle>Couldn&apos;t load presentations</EmptyTitle>
+            <EmptyDescription>
+              The list failed to load. Your decks are still saved.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-xl"
+              onClick={onRetry}
+            >
+              Try again
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : presentations.length === 0 ? (
         <Empty className="glass rounded-2xl py-10">
           <EmptyHeader>
@@ -65,15 +93,15 @@ export function PresentationListSection({
             </EmptyMedia>
             <EmptyTitle>No presentations yet</EmptyTitle>
             <EmptyDescription>
-              Create your first deck with the form below.
+              Use the form above to create your first deck.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {presentations.map((p) => (
-            <li key={p.id}>
-              <PresentationCard presentation={p} />
+          {presentations.map((presentation) => (
+            <li key={presentation.id}>
+              <PresentationCard presentation={presentation} />
             </li>
           ))}
         </ul>

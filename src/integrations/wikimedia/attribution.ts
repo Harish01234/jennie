@@ -19,3 +19,32 @@ export function parseImageAttributionFromNotes(
     .find((l) => l.startsWith(IMAGE_ATTRIBUTION_PREFIX))
   return line ? line.slice(IMAGE_ATTRIBUTION_PREFIX.length) : null
 }
+
+/** Separate editable speaker notes from the stored image-credit line. */
+export function splitSlideNotes(notes: string | null | undefined): {
+  userNotes: string
+  attributionLine: string | null
+} {
+  if (!notes) return { userNotes: '', attributionLine: null }
+
+  const lines = notes.split('\n')
+  const attributionLine =
+    lines.find((line) => line.startsWith(IMAGE_ATTRIBUTION_PREFIX)) ?? null
+  const userNotes = lines
+    .filter((line) => !line.startsWith(IMAGE_ATTRIBUTION_PREFIX))
+    .join('\n')
+    .trim()
+
+  return { userNotes, attributionLine }
+}
+
+/** Store speaker notes with the original image-credit line reattached. */
+export function joinSlideNotes(
+  userNotes: string,
+  attributionLine: string | null,
+): string | null {
+  const parts = [userNotes.trim(), attributionLine?.trim() ?? ''].filter(
+    Boolean,
+  )
+  return parts.length > 0 ? parts.join('\n\n') : null
+}

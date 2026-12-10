@@ -81,7 +81,7 @@ const steps = [
 
 function AboutPage() {
   return (
-    <div className="bg-page-glow space-y-20 py-8 md:py-12">
+    <div className="bg-page-glow mx-auto max-w-5xl space-y-20 py-8 md:py-12">
       <section className="mx-auto max-w-3xl space-y-6 text-center">
         <Badge variant="secondary" className="gap-1.5">
           <Sparkles className="size-3" />
@@ -92,9 +92,9 @@ function AboutPage() {
           <span className="text-gradient-primary">generated in seconds</span>
         </h1>
         <p className="mx-auto max-w-2xl text-base text-muted-foreground md:text-lg">
-          Jennie turns your ideas, notes, and outlines into polished slide decks.
-          Pick a style, generate, and present — without ever opening a slide
-          editor.
+          Jennie turns your ideas, notes, and outlines into polished slide
+          decks. Pick a style, generate, and present — without ever opening a
+          slide editor.
         </p>
         <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button asChild size="lg" className="h-12 gap-2 rounded-full px-6">
@@ -129,7 +129,10 @@ function AboutPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(({ icon: Icon, title, description }) => (
-            <Card key={title} className="h-full transition-colors hover:border-primary/40">
+            <Card
+              key={title}
+              className="h-full transition-colors hover:border-primary/40"
+            >
               <CardHeader>
                 <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="size-5" />

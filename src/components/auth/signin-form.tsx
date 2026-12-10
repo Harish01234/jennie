@@ -38,8 +38,12 @@ const socialProviders = [
   },
 ]
 
-export function SignInForm() {
+export function SignInForm({ callbackURL = '/' }: { callbackURL?: string }) {
   const [isSubmitting, setIsSubmitting] = useState<SocialProvider | null>(null)
+  const errorCallbackURL =
+    callbackURL !== '/'
+      ? `/signin?redirect=${encodeURIComponent(callbackURL)}`
+      : '/signin'
 
   const handleSocialLogin = async (provider: SocialProvider) => {
     setIsSubmitting(provider)
@@ -49,8 +53,8 @@ export function SignInForm() {
 
     const { error } = await authClient.signIn.social({
       provider,
-      callbackURL: '/',
-      errorCallbackURL: '/signin',
+      callbackURL,
+      errorCallbackURL,
     })
 
     if (error) {
@@ -102,9 +106,13 @@ export function SignInForm() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         By signing in, you agree to our{' '}
-        <span className="underline-offset-4 hover:underline">Terms of Service</span>{' '}
+        <span className="underline-offset-4 hover:underline">
+          Terms of Service
+        </span>{' '}
         and{' '}
-        <span className="underline-offset-4 hover:underline">Privacy Policy</span>
+        <span className="underline-offset-4 hover:underline">
+          Privacy Policy
+        </span>
       </p>
     </div>
   )

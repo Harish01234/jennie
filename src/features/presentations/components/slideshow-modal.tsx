@@ -1,4 +1,7 @@
 import { Button } from '#/components/ui/button'
+import { SlidePreview } from '#/features/presentations/components/slide-preview'
+import type { PresentationTheme } from '#/features/presentations/lib/presentation-theme'
+import { splitSlideNotes } from '#/integrations/wikimedia'
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Swiper, SwiperSlide } from 'swiper/react'
@@ -19,12 +22,14 @@ type Slide = {
 
 type SlideshowModalProps = {
   slides: Slide[]
+  theme: PresentationTheme
   initialIndex?: number
   onClose: () => void
 }
 
 export function SlideshowModal({
   slides,
+  theme,
   initialIndex = 0,
   onClose,
 }: SlideshowModalProps) {
@@ -33,7 +38,7 @@ export function SlideshowModal({
   const [isPlaying, setIsPlaying] = useState(false)
   const [showControls, setShowControls] = useState(true)
 
-  const currentSlide = slides[currentIndex]
+  const currentNotes = splitSlideNotes(slides[currentIndex]?.notes).userNotes
 
   const toggleAutoplay = useCallback(() => {
     if (!swiperRef.current) return
@@ -93,42 +98,24 @@ export function SlideshowModal({
       >
         {slides.map((slide) => (
           <SwiperSlide key={slide.id}>
-            <div className="relative w-full h-full">
-              {slide.imageUrl && (
-                <img
-                  src={slide.imageUrl}
-                  alt=""
-                  className="absolute inset-0 w-full h-full object-cover opacity-40"
-                />
-              )}
-              <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/40 to-black/60" />
-
-              <div className="relative z-10 h-full flex flex-col justify-center items-center px-8 md:px-16 lg:px-24">
-                <div className="max-w-5xl w-full text-center">
-                  <h1 className="text-4xl md:text-6xl lg:text-7xl font-bold text-white mb-8 leading-tight">
-                    {slide.title}
-                  </h1>
-                  <div className="text-xl md:text-2xl lg:text-3xl text-white/80 whitespace-pre-line leading-relaxed max-w-3xl mx-auto">
-                    {slide.content}
-                  </div>
-                </div>
-              </div>
-
-              {slide.notes && showControls && (
-                <div className="absolute bottom-32 left-1/2 -translate-x-1/2 max-w-2xl px-6 py-3 bg-black/60 backdrop-blur-sm rounded-xl z-20">
-                  <p className="text-white/70 text-sm text-center">
-                    <span className="font-medium text-white/90">Notes:</span>{' '}
-                    {slide.notes}
-                  </p>
-                </div>
-              )}
+            <div className="h-full w-full">
+              <SlidePreview slide={slide} theme={theme} isFullscreen />
             </div>
           </SwiperSlide>
         ))}
       </Swiper>
 
+      {currentNotes && showControls && (
+        <div className="absolute bottom-28 left-1/2 z-20 max-w-2xl -translate-x-1/2 rounded-xl bg-black/60 px-6 py-3 backdrop-blur-sm">
+          <p className="text-center text-sm text-white/70">
+            <span className="font-medium text-white/90">Notes:</span>{' '}
+            {currentNotes}
+          </p>
+        </div>
+      )}
+
       <div
-        className={`absolute bottom-0 left-0 right-0 p-6 z-30 transition-opacity duration-300 ${
+        className={`absolute bottom-0 left-0 right-0 z-30 p-6 transition-opacity duration-300 ${
           showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >

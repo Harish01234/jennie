@@ -10,11 +10,15 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
 import appCss from '../styles.css?url'
-import { ThemeProvider, ThemeScript } from "@/components/theme-provider"
-import { Navbar } from "@/components/navbar"
-import { Toaster } from "@/components/ui/sonner"
+import { ThemeProvider, ThemeScript } from '@/components/theme-provider'
+import { Navbar } from '@/components/navbar'
+import { Toaster } from '@/components/ui/sonner'
 import { getSession } from '@/lib/auth.functions'
-import { AUTH_LOGIN_PATH, isPublicPath } from '@/lib/auth-paths'
+import {
+  AUTH_LOGIN_PATH,
+  isPublicPath,
+  safeRedirectPath,
+} from '@/lib/auth-paths'
 
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -24,12 +28,23 @@ interface MyRouterContext {
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   beforeLoad: async ({ location }) => {
-    const { pathname } = location
+    const { pathname, searchStr } = location
     const session = await getSession()
 
-    if (pathname === AUTH_LOGIN_PATH && session) throw redirect({ to: '/' })
+    if (pathname === AUTH_LOGIN_PATH && session) {
+      const raw = new URLSearchParams(
+        searchStr.startsWith('?') ? searchStr.slice(1) : searchStr,
+      ).get('redirect')
+      throw redirect({ href: safeRedirectPath(raw) })
+    }
     if (isPublicPath(pathname)) return
-    if (!session) throw redirect({ to: AUTH_LOGIN_PATH })
+    if (!session) {
+      const returnTo = safeRedirectPath(`${pathname}${searchStr}`)
+      throw redirect({
+        to: AUTH_LOGIN_PATH,
+        search: returnTo === '/' ? {} : { redirect: returnTo },
+      })
+    }
   },
   head: () => ({
     meta: [
@@ -64,7 +79,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <ThemeProvider>
           <Navbar />
-          <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+          <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
             {children}
           </main>
           <Toaster richColors closeButton />

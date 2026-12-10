@@ -72,7 +72,7 @@ function DetailRow({
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-8">
+    <div className="mx-auto w-full max-w-4xl space-y-8">
       <div className="space-y-2">
         <Skeleton className="h-9 w-64" />
         <Skeleton className="h-5 w-96 max-w-full" />
@@ -92,11 +92,11 @@ export function UserDashboard() {
   if (!session?.user) return null
 
   const { user, session: authSession } = session
-  const displayName = user.name ?? 'User'
+  const displayName = user.name || 'User'
   const initials = getUserInitials(user.name, user.email)
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto w-full max-w-4xl space-y-8">
       <div className="space-y-1">
         <h1 className="font-heading text-3xl font-semibold tracking-tight text-foreground">
           Welcome back,{' '}
@@ -111,7 +111,9 @@ export function UserDashboard() {
         <Card>
           <CardHeader className="border-b border-border">
             <CardTitle>Profile</CardTitle>
-            <CardDescription>Account information from your provider</CardDescription>
+            <CardDescription>
+              Account information from your provider
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
             <div className="flex items-center gap-4">
@@ -142,15 +144,13 @@ export function UserDashboard() {
             <Separator />
 
             <div className="space-y-4">
-              <DetailRow icon={Mail} label="Email" value={user.email ?? '—'} />
+              <DetailRow icon={Mail} label="Email" value={user.email || '—'} />
               <DetailRow icon={User} label="User ID" value={user.id} mono />
-              {user.createdAt ? (
-                <DetailRow
-                  icon={Calendar}
-                  label="Member since"
-                  value={formatDate(user.createdAt)}
-                />
-              ) : null}
+              <DetailRow
+                icon={Calendar}
+                label="Member since"
+                value={formatDate(user.createdAt)}
+              />
             </div>
           </CardContent>
         </Card>
@@ -161,48 +161,40 @@ export function UserDashboard() {
             <CardDescription>Current sign-in session metadata</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-6">
-            {authSession ? (
-              <>
-                <DetailRow
-                  icon={Clock}
-                  label="Expires"
-                  value={formatDate(authSession.expiresAt)}
-                />
-                <DetailRow
-                  icon={Calendar}
-                  label="Created"
-                  value={formatDate(authSession.createdAt)}
-                />
-                <DetailRow
-                  icon={ShieldCheck}
-                  label="Session ID"
-                  value={authSession.id}
-                  mono
-                />
-                {authSession.ipAddress ? (
-                  <DetailRow
-                    icon={User}
-                    label="IP address"
-                    value={authSession.ipAddress}
-                    mono
-                  />
-                ) : null}
-                {authSession.userAgent ? (
-                  <div className="rounded-lg border border-border bg-muted/50 p-3">
-                    <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                      User agent
-                    </p>
-                    <p className="line-clamp-3 font-mono text-xs text-foreground">
-                      {authSession.userAgent}
-                    </p>
-                  </div>
-                ) : null}
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                No session metadata available.
-              </p>
-            )}
+            <DetailRow
+              icon={Clock}
+              label="Expires"
+              value={formatDate(authSession.expiresAt)}
+            />
+            <DetailRow
+              icon={Calendar}
+              label="Created"
+              value={formatDate(authSession.createdAt)}
+            />
+            <DetailRow
+              icon={ShieldCheck}
+              label="Session ID"
+              value={authSession.id}
+              mono
+            />
+            {authSession.ipAddress ? (
+              <DetailRow
+                icon={User}
+                label="IP address"
+                value={authSession.ipAddress}
+                mono
+              />
+            ) : null}
+            {authSession.userAgent ? (
+              <div className="rounded-lg border border-border bg-muted/50 p-3">
+                <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  User agent
+                </p>
+                <p className="line-clamp-3 font-mono text-xs text-foreground">
+                  {authSession.userAgent}
+                </p>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </div>
